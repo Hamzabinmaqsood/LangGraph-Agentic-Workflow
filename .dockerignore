@@ -1,0 +1,8 @@
+*
+!app/
+!app/**
+!requirements.txt
+!mcp_server.py
+**/__pycache__
+**/*.pyc
+**/.env*

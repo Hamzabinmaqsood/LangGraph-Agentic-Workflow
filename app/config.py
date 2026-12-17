@@ -1,14 +1,25 @@
+from typing import Literal
+
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    gemini_api_key: str
-    database_url: str = "postgresql+asyncpg://raguser:ragpassword@localhost:5432/ragdb"
-    embedding_model: str = "gemini-embedding-001"
-    embedding_dimensions: int = 768
-    chat_model: str = "gemini-3.5-flash-lite"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
-
-settings = Settings()
+    database_url: SecretStr = SecretStr(
+        "postgresql+asyncpg://raguser:ragpassword@localhost:5432/ragdb"
+    )
+    auto_init_db: bool = True
+    gemini_api_key: SecretStr = SecretStr("")
+    api_token: SecretStr = SecretStr("")
+    embedding_model: Literal["gemini-embedding-001"] = "gemini-embedding-001"
+    embedding_dimensions: int = Field(768, ge=128, le=2000)
+    chat_model: str = Field("gemini-3.5-flash-lite", min_length=1)
+    min_similarity: float = Field(0.35, ge=0, le=1)
+    model_timeout_seconds: float = Field(20, gt=0, le=120)
+    chat_timeout_seconds: float = Field(90, gt=0, le=600)
+    ingest_timeout_seconds: float = Field(180, gt=0, le=1800)
+    langchain_tracing_v2: bool = False
+    langchain_api_key: SecretStr = SecretStr("")
+    langchain_project: str = "documind-rag"

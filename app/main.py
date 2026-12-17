@@ -1,121 +1,160 @@
+import asyncio
+import logging
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi import Path as PathParam
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from starlette._utils import get_route_path
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.database import Document, get_db, init_db
-from app.rag_service import ingest_document, query_rag
+from app.agent.workflow import Workflow
+from app.config import Settings
+from app.database import Database, make_engine
+from app.errors import ServiceError
+from app.provider import Gemini
+from app.rag_service import MAX_BYTES, KnowledgeBase
+from app.schemas import ChatRequest, ChatResponse, Deleted, DocumentInfo, Health, Indexed
 
-STATIC_INDEX = Path(__file__).parent / "static" / "index.html"
-
-
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    await init_db()
-    yield
-
-
-app = FastAPI(
-    title="FastAPI + pgvector Production RAG API",
-    version="1.0.0",
-    lifespan=lifespan,
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+STATIC = Path(__file__).parent / "static"
+logger = logging.getLogger(__name__)
 
 
-class ChatRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=4000)
-    top_k: int = Field(default=4, ge=1, le=10)
+class RequestGuard:
+    """Authenticate before parsing multipart bodies and cap streamed requests."""
+
+    def __init__(self, app: ASGIApp, token: str):
+        self.app = app
+        self.token = token
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        path = get_route_path(scope)
+        if self.token and (
+            path.rstrip("/") in {"/chat", "/ingest"} or path.startswith("/documents")
+        ):
+            expected = f"Bearer {self.token}".encode()
+            if not secrets.compare_digest(headers.get("authorization", "").encode(), expected):
+                await JSONResponse(
+                    {"detail": "A valid API token is required."},
+                    401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )(scope, receive, send)
+                return
+        limit = MAX_BYTES + 65536 if path.rstrip("/") == "/ingest" else 65536
+        size = 0
+
+        async def limited_receive() -> Message:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > limit:
+                raise HTTPException(413, "Request body too large.")
+            return message
+
+        try:
+            if int(headers.get("content-length", "0")) > limit:
+                await JSONResponse({"detail": "Request body too large."}, 413)(scope, receive, send)
+                return
+        except ValueError:
+            await JSONResponse({"detail": "Invalid request length."}, 400)(scope, receive, send)
+            return
+        await self.app(scope, limited_receive, send)
 
 
-class SourceItem(BaseModel):
-    source_id: int
-    filename: str
-    chunk_index: int
-    similarity: float
-    excerpt: str
+def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
+    store = kb or KnowledgeBase(Database(make_engine(settings)), Gemini(settings))
+    workflow = Workflow(store, settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            await store.db.initialize(settings)
+            yield
+        finally:
+            await workflow.close()
+            await store.provider.close()
+            await store.db.engine.dispose()
+
+    api = FastAPI(title="DocuMind · LangGraph Agentic RAG", version="2.0.0", lifespan=lifespan)
+    api.add_middleware(RequestGuard, token=settings.api_token.get_secret_value())
+    api.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @api.exception_handler(ServiceError)
+    async def service_error(_: Request, exc: ServiceError):
+        return JSONResponse({"detail": exc.message}, exc.status)
+
+    @api.exception_handler(RequestValidationError)
+    async def bad_input(_: Request, exc: RequestValidationError):
+        return JSONResponse(
+            {"detail": "Invalid request. Check the fields and limits in /docs."}, 422
+        )
+
+    @api.exception_handler(TimeoutError)
+    async def timed_out(_: Request, exc: TimeoutError):
+        return JSONResponse({"detail": "Request timed out."}, 504)
+
+    @api.exception_handler(OSError)
+    @api.exception_handler(SQLAlchemyError)
+    async def unavailable(_: Request, exc: Exception):
+        logger.warning("Storage unavailable (%s)", type(exc).__name__)
+        return JSONResponse({"detail": "Document store unavailable."}, 503)
+
+    @api.exception_handler(Exception)
+    async def unexpected(_: Request, exc: Exception):
+        logger.error("Unhandled service error (%s)", type(exc).__name__)
+        return JSONResponse({"detail": "Internal service error."}, 500)
+
+    @api.get("/", include_in_schema=False)
+    async def index() -> FileResponse:
+        return FileResponse(
+            STATIC / "index.html",
+            headers={
+                "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    @api.get("/health")
+    async def health() -> Health:
+        async with asyncio.timeout(5), store.db.sessions() as session:
+            await session.execute(text("SELECT 1 FROM document_chunks LIMIT 1"))
+        return Health(model_configured=bool(settings.gemini_api_key.get_secret_value().strip()))
+
+    @api.get("/documents")
+    async def documents(
+        limit: Annotated[int, Query(ge=1, le=100)] = 100,
+        before_id: Annotated[int | None, Query(ge=1, le=2147483647)] = None,
+    ) -> list[DocumentInfo]:
+        return await store.documents(limit, before_id)
+
+    @api.delete("/documents/{doc_id}")
+    async def delete_document(doc_id: Annotated[int, PathParam(ge=1, le=2147483647)]) -> Deleted:
+        await store.delete(doc_id)
+        return Deleted(deleted_id=doc_id)
+
+    @api.post("/ingest", status_code=201)
+    async def ingest(file: UploadFile) -> Indexed:
+        async with asyncio.timeout(settings.ingest_timeout_seconds):
+            return await store.ingest(file.filename or "", await file.read(MAX_BYTES + 1))
+
+    @api.post("/chat")
+    async def chat(body: ChatRequest) -> ChatResponse:
+        async with asyncio.timeout(settings.chat_timeout_seconds):
+            return await workflow.run(body)
+
+    return api
 
 
-class ChatResponse(BaseModel):
-    answer: str
-    sources: list[SourceItem]
-
-
-@app.get("/", include_in_schema=False)
-async def serve_ui():
-    return FileResponse(STATIC_INDEX)
-
-
-@app.get("/health")
-async def health_check():
-    return {"status": "ok"}
-
-
-@app.get("/documents")
-async def list_documents(db: AsyncSession = Depends(get_db)):
-    docs = (await db.execute(select(Document).order_by(Document.id.desc()))).scalars().all()
-    return [
-        {
-            "id": d.id,
-            "filename": d.filename,
-            "content_type": d.content_type,
-            "chunk_count": d.chunk_count,
-            "created_at": d.created_at,
-        }
-        for d in docs
-    ]
-
-
-@app.delete("/documents/{doc_id}")
-async def delete_document(doc_id: int, db: AsyncSession = Depends(get_db)):
-    doc = await db.get(Document, doc_id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    await db.delete(doc)
-    await db.commit()
-    return {"deleted_id": doc_id, "status": "deleted"}
-
-
-@app.post("/ingest")
-async def ingest_file(
-    file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db),
-):
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Filename is required.")
-    payload = await file.read()
-    if not payload:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-
-    try:
-        doc = await ingest_document(db, file.filename, file.content_type or "", payload)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-    return {
-        "id": doc.id,
-        "filename": doc.filename,
-        "chunk_count": doc.chunk_count,
-        "status": "indexed",
-    }
-
-
-@app.post("/chat", response_model=ChatResponse)
-async def chat_endpoint(
-    body: ChatRequest,
-    db: AsyncSession = Depends(get_db),
-):
-    result = await query_rag(db, question=body.question, top_k=body.top_k)
-    return ChatResponse(**result)
+app = create_app(Settings())
