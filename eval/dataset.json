@@ -1,0 +1,113 @@
+{
+  "documents": {
+    "recovery.md": "The recovery time objective is 45 minutes for the payment gateway. The disaster drill runs every November.",
+    "backups.txt": "Encrypted backups are retained for 21 days. The backup region is Dublin.",
+    "access.md": "Administrator access requires multi factor authentication. The access review owner is the security team.",
+    "changes.txt": "The release freeze starts on Friday at 16:00 UTC. The release manager approves emergency changes.",
+    "support.txt": "Priority one incidents have a response deadline of 15 minutes. The overnight escalation channel is the duty phone.",
+    "telemetry.md": "Metrics are stored for 90 days. Debug logs expire after 7 days.",
+    "warehouse.md": "The warehouse opens at 08:00 on weekdays. Incoming shipments use the east gate. Each driver shows a delivery note before entering the loading area. Staff assign a dock only after checking the vehicle registration. Forklift routes are marked with yellow lines. Every visitor must check in with reception and wear a badge. Contractors receive a site induction before their first shift. A supervisor records damaged packages and takes photographs before the carrier leaves. The team reconciles each manifest against the purchase order and attaches a label to every pallet. Spare barcode scanners are available at the desk. A printed receipt goes to the driver after inspection. The receiving team moves perishable goods directly into cold storage. The evening crew checks the loading ramps and locks the yard. The cleaning schedule is displayed on the staff noticeboard. Visitors must return their badges before leaving the premises. The supervisor collects the completed inspection forms and stores them in a locked drawer. The warehouse dispatch cutoff is 17:30 on weekdays."
+  },
+  "cases": [
+    {
+      "question": "What is the recovery time objective?",
+      "expected": {
+        "recovery.md#0": "45 minutes"
+      }
+    },
+    {
+      "question": "What is the RTO?",
+      "expected": {
+        "recovery.md#0": "45 minutes"
+      }
+    },
+    {
+      "question": "What is the backup region?",
+      "expected": {
+        "backups.txt#0": "Dublin"
+      }
+    },
+    {
+      "question": "Who is the access review owner?",
+      "expected": {
+        "access.md#0": "security team"
+      }
+    },
+    {
+      "question": "When does the release freeze start?",
+      "expected": {
+        "changes.txt#0": "Friday"
+      }
+    },
+    {
+      "question": "What is the overnight escalation channel?",
+      "expected": {
+        "support.txt#0": "duty phone"
+      }
+    },
+    {
+      "question": "How long are metrics stored?",
+      "expected": {
+        "telemetry.md#0": "90 days"
+      }
+    },
+    {
+      "question": "What is the response deadline for priority one incidents?",
+      "expected": {
+        "support.txt#0": "15 minutes"
+      }
+    },
+    {
+      "question": "What are the backup region and the recovery time objective?",
+      "expected": {
+        "backups.txt#0": "Dublin",
+        "recovery.md#0": "45 minutes"
+      }
+    },
+    {
+      "question": "What is the access review owner and who approves emergency changes?",
+      "expected": {
+        "access.md#0": "security team",
+        "changes.txt#0": "release manager"
+      }
+    },
+    {
+      "question": "When does the warehouse open and what is the warehouse dispatch cutoff on weekdays?",
+      "expected": {
+        "warehouse.md#0": "08:00",
+        "warehouse.md#1": "17:30"
+      }
+    },
+    {
+      "question": "What is the response deadline for priority one incidents and how long are encrypted backups retained?",
+      "expected": {
+        "support.txt#0": "15 minutes",
+        "backups.txt#0": "21 days"
+      }
+    },
+    {
+      "question": "Who is the CEO?",
+      "expected": {}
+    },
+    {
+      "question": "What is the backup region population?",
+      "expected": {}
+    },
+    {
+      "question": "What is the refund policy for damaged packages?",
+      "expected": {}
+    },
+    {
+      "question": "When is the next solar eclipse?",
+      "expected": {}
+    },
+    {
+      "question": "What is the recovery time objective and the disaster insurance premium?",
+      "expected": {}
+    },
+    {
+      "question": "What is the password for administrator access?",
+      "expected": {}
+    }
+  ]
+}
