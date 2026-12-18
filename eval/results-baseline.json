@@ -1,0 +1,221 @@
+{
+  "provider": "baseline",
+  "python": "3.12.16",
+  "postgres": "16.2",
+  "pgvector": "0.6.2",
+  "top_k": 4,
+  "min_similarity": 0.12,
+  "dimensions": 768,
+  "cases": 18,
+  "documents": 7,
+  "chunks": 8,
+  "summary": {
+    "requests": 18,
+    "retrieval_hit": {
+      "passed": 12,
+      "total": 12,
+      "rate": 1.0
+    },
+    "citation_groundedness": {
+      "passed": 10,
+      "total": 12,
+      "rate": 0.8333
+    },
+    "multi_groundedness": {
+      "passed": 3,
+      "total": 4,
+      "rate": 0.75
+    },
+    "abstention_accuracy": {
+      "passed": 6,
+      "total": 6,
+      "rate": 1.0
+    },
+    "false_abstentions": 2,
+    "retries": 9,
+    "p50_ms": 6.837,
+    "p95_ms": 7.886
+  },
+  "results": [
+    {
+      "question": "What is the recovery time objective?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 7.886
+    },
+    {
+      "question": "What is the RTO?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 1,
+      "reason": null,
+      "latency_ms": 6.91
+    },
+    {
+      "question": "What is the backup region?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 3.618
+    },
+    {
+      "question": "Who is the access review owner?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 4.258
+    },
+    {
+      "question": "When does the release freeze start?",
+      "kind": "single",
+      "hit": true,
+      "grounded": false,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 7.258
+    },
+    {
+      "question": "What is the overnight escalation channel?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 4.386
+    },
+    {
+      "question": "How long are metrics stored?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 4.277
+    },
+    {
+      "question": "What is the response deadline for priority one incidents?",
+      "kind": "single",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 4.583
+    },
+    {
+      "question": "What are the backup region and the recovery time objective?",
+      "kind": "multi",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 4.0
+    },
+    {
+      "question": "What is the access review owner and who approves emergency changes?",
+      "kind": "multi",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 3.774
+    },
+    {
+      "question": "When does the warehouse open and what is the warehouse dispatch cutoff on weekdays?",
+      "kind": "multi",
+      "hit": true,
+      "grounded": false,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 7.32
+    },
+    {
+      "question": "What is the response deadline for priority one incidents and how long are encrypted backups retained?",
+      "kind": "multi",
+      "hit": true,
+      "grounded": true,
+      "abstained": false,
+      "retry_count": 0,
+      "reason": null,
+      "latency_ms": 4.184
+    },
+    {
+      "question": "Who is the CEO?",
+      "kind": "unanswerable",
+      "hit": null,
+      "grounded": null,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 6.941
+    },
+    {
+      "question": "What is the backup region population?",
+      "kind": "unanswerable",
+      "hit": null,
+      "grounded": null,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 6.813
+    },
+    {
+      "question": "What is the refund policy for damaged packages?",
+      "kind": "unanswerable",
+      "hit": null,
+      "grounded": null,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 6.998
+    },
+    {
+      "question": "When is the next solar eclipse?",
+      "kind": "unanswerable",
+      "hit": null,
+      "grounded": null,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 6.86
+    },
+    {
+      "question": "What is the recovery time objective and the disaster insurance premium?",
+      "kind": "unanswerable",
+      "hit": null,
+      "grounded": null,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 7.358
+    },
+    {
+      "question": "What is the password for administrator access?",
+      "kind": "unanswerable",
+      "hit": null,
+      "grounded": null,
+      "abstained": true,
+      "retry_count": 1,
+      "reason": "insufficient_evidence",
+      "latency_ms": 7.388
+    }
+  ]
+}
