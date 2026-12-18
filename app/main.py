@@ -87,7 +87,13 @@ def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
             await store.provider.close()
             await store.db.engine.dispose()
 
-    api = FastAPI(title="DocuMind · LangGraph Agentic RAG", version="2.0.0", lifespan=lifespan)
+    api = FastAPI(
+        title="CiteTrail · LangGraph Agentic RAG",
+        version="2.1.0",
+        description="Document Q&A with verified citations. Built by [Hamza Bin Maqsood](https://github.com/Hamzabinmaqsood).",
+        contact={"name": "Hamza Bin Maqsood", "url": "https://github.com/Hamzabinmaqsood"},
+        lifespan=lifespan,
+    )
     api.add_middleware(RequestGuard, token=settings.api_token.get_secret_value())
     api.mount("/static", StaticFiles(directory=STATIC), name="static")
 

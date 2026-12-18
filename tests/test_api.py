@@ -1,5 +1,7 @@
 import asyncio
+import re
 import secrets
+import xml.etree.ElementTree as ET
 from unittest.mock import AsyncMock, Mock
 
 import httpx
@@ -22,6 +24,30 @@ def test_chunk_boundaries():
     assert chunk_text("ab cd ef", 5, 2) == ["ab cd", "cd ef"]
     with pytest.raises(ValueError):
         chunk_text("text", 5, 5)
+
+
+async def test_workspace_and_assets_available_before_unlock(settings):
+    settings.api_token = SecretStr(secrets.token_hex(16))
+    async with client(settings, Mock()) as http:
+        page = await http.get("/")
+        assert page.status_code == 200
+        assert "default-src 'self'" in page.headers["Content-Security-Policy"]
+        info = (await http.get("/openapi.json")).json()["info"]
+        assert info["title"].startswith("CiteTrail") and "CiteTrail" in page.text
+        assert info["contact"]["name"] == "Hamza Bin Maqsood"
+        assert info["contact"]["name"] in page.text and info["contact"]["url"] in page.text
+        assets = set(re.findall(r'(?:src|href)="(/static/[^"#]+)', page.text))
+        css = (await http.get("/static/style.css")).text
+        assets.update(re.findall(r'url\("(/static/[^"]+)"\)', css))
+        assert {"/static/theme.js", "/static/app.js", "/static/icons.svg"} <= assets
+        for path in assets:
+            resource = await http.get(path)
+            assert resource.status_code == 200 and resource.content, path
+            if path.endswith(".svg"):
+                root = ET.fromstring(resource.content)
+                if path.endswith("icons.svg"):
+                    used = set(re.findall(r'icons\.svg#([^"]+)', page.text))
+                    assert used <= {symbol.get("id") for symbol in root}
 
 
 @pytest.mark.parametrize(

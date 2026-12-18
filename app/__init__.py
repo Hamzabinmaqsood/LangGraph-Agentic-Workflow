@@ -1,1 +1,1 @@
-"""DocuMind document retrieval and grounded question answering."""
+"""CiteTrail document retrieval and grounded question answering."""

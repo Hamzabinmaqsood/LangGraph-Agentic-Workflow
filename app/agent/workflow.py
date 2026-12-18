@@ -161,7 +161,7 @@ def build_graph(kb: KnowledgeBase, threshold: float):
     )
     graph.add_edge("synthesizer", "citation_verifier")
     graph.add_edge("citation_verifier", END)
-    return graph.compile(name="DocuMind")
+    return graph.compile(name="CiteTrail")
 
 
 class Workflow:

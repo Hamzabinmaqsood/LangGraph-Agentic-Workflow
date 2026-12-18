@@ -22,4 +22,4 @@ class Settings(BaseSettings):
     ingest_timeout_seconds: float = Field(default=180, gt=0, le=1800)
     langchain_tracing_v2: bool = False
     langchain_api_key: SecretStr = SecretStr("")
-    langchain_project: str = "documind-rag"
+    langchain_project: str = "citetrail-rag"

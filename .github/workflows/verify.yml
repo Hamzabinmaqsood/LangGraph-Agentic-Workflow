@@ -1,4 +1,4 @@
-name: Verify DocuMind
+name: Verify CiteTrail
 
 on:
   pull_request:
@@ -40,7 +40,7 @@ jobs:
       - name: Verify the API, UI and key-free benchmark
         run: |
           curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
-          curl -fsS http://127.0.0.1:8000/ | grep -q 'DocuMind'
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'CiteTrail'
           docker compose --profile app exec -T api python eval/run_eval.py > "$RUNNER_TEMP/result.json"
           python -c 'import json,sys; assert json.load(open(sys.argv[1]))["summary"]["requests"] == 18' "$RUNNER_TEMP/result.json"
       - name: Show service logs on failure
@@ -86,6 +86,7 @@ jobs:
           python -m ruff format --check .
           python -m mypy app eval mcp_server.py
           node --check app/static/app.js
+          node --check app/static/theme.js
       - name: Enable pgvector
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U raguser -d ragtest -c 'CREATE EXTENSION IF NOT EXISTS vector;'

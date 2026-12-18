@@ -2,73 +2,111 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>DocuMind · Document Q&amp;A</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+  <meta name="description" content="CiteTrail is a document research workspace built by Hamza Bin Maqsood. Trace answers to quoted passages and inspect the LangGraph workflow.">
+  <title>CiteTrail · Document chat by Hamza Bin Maqsood</title>
+  <link rel="icon" type="image/svg+xml" href="/static/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" href="/static/fonts/dm-sans.woff2" crossorigin>
+  <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-        <path d="M3 9 16 2l13 7-13 7zM3 16l13 7 13-7M3 23l13 7 13-7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
-      </svg>
-      <h1>DocuMind</h1>
-      <span class="tag">LangGraph RAG</span>
+  <button id="scrim" aria-label="Close document panel" tabindex="-1"></button>
+  <aside id="sidebar" aria-label="Knowledge base">
+    <div class="brand row">
+      <img src="/static/mark.svg" width="34" height="34" alt="">
+      <h1>CiteTrail</h1>
+      <button id="dismiss" class="icon-btn" aria-label="Close document panel"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#x"/></svg></button>
     </div>
-    <div class="row"><span id="state" role="status">Checking index…</span><a href="/docs">API docs</a></div>
-  </header>
-  <main>
-    <aside>
-      <div class="row spread">
+    <div class="library">
+      <div class="row spread section-title">
         <h2>Knowledge base</h2>
-        <button id="reload" class="link">Refresh</button>
+        <button class="icon-btn" id="reload" aria-label="Refresh index" title="Refresh index"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#refresh-cw"/></svg></button>
       </div>
       <form id="auth" hidden>
         <label for="token">API token</label>
-        <div class="row"><input type="password" id="token" autocomplete="off" required><button>Unlock</button></div>
+        <div class="row"><input type="password" id="token" required autocomplete="off"><button class="primary">Unlock</button></div>
       </form>
       <form id="upload">
         <label id="drop">
-          <input id="file" type="file" accept=".pdf,.md,.txt" required>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-            <path d="M12 16V3M6 9l6-6 6 6M4 15v5h16v-5"/>
-          </svg>
-          <strong id="picked">Choose a file or drop it here</strong>
-          <small>PDF, Markdown or TXT · Up to 8 MiB</small>
+          <input id="file" type="file" accept=".pdf,.md,.txt" disabled>
+          <span class="upload-icon"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#cloud-upload"/></svg></span>
+          <strong id="picked">Upload a document</strong>
+          <span id="file-hint">Drop a PDF, MD or TXT here · 8 MiB max</span>
         </label>
-        <button id="index" disabled>Index document</button>
+        <div class="row" id="upload-actions" hidden>
+          <button type="submit" id="index" class="primary" disabled>Index document</button>
+          <button type="button" id="cancel-file" class="icon-btn" aria-label="Cancel selection"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#x"/></svg></button>
+        </div>
       </form>
       <p id="notice" role="status" hidden></p>
-      <div class="row spread"><h3>Documents</h3><span id="count" class="tag">0</span></div>
+      <div class="row shelf-title"><h3>Documents</h3><span id="count">0</span></div>
+      <button id="all-docs" class="source row" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#library"/></svg>All documents <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#check"/></svg></button>
       <ul id="files"></ul>
-      <button class="link" id="more" hidden>Load more documents</button>
-    </aside>
-    <section aria-label="Document questions">
-      <div class="toolbar row spread">
-        <div class="row"><label for="scope">Search</label><select id="scope"><option value="">All documents</option></select></div>
-        <div class="row"><label for="top">Top K</label><select id="top"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option><option>10</option></select></div>
+      <button id="more" class="text-btn" hidden>Load more documents</button>
+    </div>
+    <div class="lower">
+      <button id="about" class="row"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#circle-help"/></svg>How CiteTrail works</button>
+      <a id="author" class="row" href="https://github.com/Hamzabinmaqsood" target="_blank" rel="noopener noreferrer" aria-label="Built by Hamza Bin Maqsood. View GitHub profile">
+        <span class="avatar" aria-hidden="true">HM</span>
+        <span>Built by <strong>Hamza Bin Maqsood</strong></span><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#arrow-up-right"/></svg>
+      </a>
+    </div>
+  </aside>
+  <main id="workspace">
+    <header class="row">
+      <button class="icon-btn" id="toggle" aria-label="Toggle document panel" aria-controls="sidebar" title="Toggle document panel"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#panel-left"/></svg></button>
+      <div class="rule"></div>
+      <strong id="heading">Document chat</strong>
+      <strong id="compact-brand"><img src="/static/mark.svg" width="26" height="26" alt="">CiteTrail</strong>
+      <button id="clear" class="row" title="New chat" aria-label="New chat" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#square-pen"/></svg><span>New chat</span></button>
+      <div class="tools row">
+        <span id="state" role="status">Checking index</span>
+        <div class="rule"></div>
+        <a class="row" href="/docs" id="api" target="_blank" rel="noopener" aria-label="Open API docs"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#code-xml"/></svg><span>API docs</span></a>
+        <button type="button" id="theme" class="icon-btn" aria-label="Switch theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"/></svg></button>
       </div>
-      <div id="history" role="log" aria-live="polite">
-        <div id="intro">
-          <svg viewBox="0 0 140 56" aria-hidden="true" width="140" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M18 28H32C46 28 42 10 57 10H81M32 28C46 28 42 46 57 46H81M91 10C104 10 98 28 115 28H122M91 46C104 46 98 28 115 28"/>
-            <circle cx="13" cy="28" r="5"/><circle cx="86" cy="10" r="5"/><circle cx="86" cy="46" r="5"/><circle cx="127" cy="28" r="5"/>
-          </svg>
-          <h2 id="welcome">Checking your documents</h2>
-          <p id="hint"></p>
-          <div id="starters"></div>
+    </header>
+    <div id="room">
+      <div id="history" role="log" aria-label="Questions and answers" aria-live="polite" hidden></div>
+      <section id="intro">
+        <img id="landscape" alt="" src="/static/trail.svg" width="400" height="142">
+        <h2 id="welcome">Ask your documents</h2>
+        <p id="hint">Trace each answer back to the exact passage that supports it.</p>
+        <div id="entry-actions" class="row" hidden>
+          <button id="pick-file" class="primary row"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#plus"/></svg>Add document</button>
+          <button id="example" class="secondary row"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#book-open"/></svg>Try a sample</button>
         </div>
+      </section>
+      <div class="composer">
+        <form id="chat">
+          <textarea id="question" rows="1" disabled aria-label="Question" placeholder="Ask a question about your documents…" maxlength="4000" required></textarea>
+          <div class="row controls">
+            <label class="row select-btn" title="Choose which documents to search">
+              <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#files"/></svg><span id="scope-name">All documents</span><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chevron-down"/></svg>
+              <select id="scope" aria-label="Search scope"><option value="">All documents</option></select>
+            </label>
+            <label class="row select-btn" title="Maximum passages retrieved per search">
+              <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#sliders-horizontal"/></svg><span id="top-name">Top K · 4</span><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#chevron-down"/></svg>
+              <select id="top" aria-label="Top K, maximum passages to retrieve"></select>
+            </label>
+            <button id="ask" class="primary" aria-label="Send question" title="Send question (Enter)" disabled><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#arrow-up"/></svg></button>
+          </div>
+        </form>
+        <div id="starters" hidden></div>
+        <p id="session-note" hidden>Each question runs independently. Select a citation to read the passage.</p>
       </div>
-      <form id="chat">
-        <div class="row">
-          <input id="question" aria-label="Question" placeholder="Ask about your documents…" autocomplete="off" maxlength="4000" required>
-          <button id="ask" disabled>Ask ↑</button>
-        </div>
-        <small>Each question runs independently. Open a citation to check the original passage.</small>
-      </form>
-    </section>
+    </div>
+    <footer id="mobile-credit"><a href="https://github.com/Hamzabinmaqsood" target="_blank" rel="noopener noreferrer">Built by <strong>Hamza Bin Maqsood</strong> <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#arrow-up-right"/></svg></a></footer>
   </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="row spread"><h2 id="dialog-title"></h2><button id="close" class="icon-btn" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#x"/></svg></button></div>
+    <div id="dialog-body"></div>
+    <div class="actions row">
+      <button id="cancel" class="secondary">Cancel</button>
+      <button id="confirm" class="primary">Confirm</button>
+    </div>
+  </dialog>
 </body>
 </html>
