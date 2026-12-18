@@ -1,366 +1,74 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DocuMind — Grounded Enterprise RAG</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
-  <script>
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ["Inter", "system-ui", "sans-serif"],
-            mono: ["JetBrains Mono", "monospace"],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    .prose-rag p { margin-bottom: 0.65rem; line-height: 1.65; color: #e4e4e7; }
-    .prose-rag p:last-child { margin-bottom: 0; }
-    .prose-rag ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.65rem; color: #d4d4d8; }
-    .prose-rag ol { list-style: decimal; padding-left: 1.25rem; margin-bottom: 0.65rem; color: #d4d4d8; }
-    .prose-rag li { margin-bottom: 0.3rem; }
-    .prose-rag strong { color: #ffffff; font-weight: 600; }
-    .prose-rag code {
-      font-family: "JetBrains Mono", monospace;
-      background: #09090b;
-      border: 1px solid #27272a;
-      padding: 0.1rem 0.4rem;
-      border-radius: 0.3rem;
-      font-size: 0.82em;
-      color: #67e8f9;
-    }
-    .cite-badge {
-      display: inline-flex;
-      align-items: center;
-      font-family: "JetBrains Mono", monospace;
-      background: rgba(6, 182, 212, 0.12);
-      color: #67e8f9;
-      border: 1px solid rgba(34, 211, 238, 0.28);
-      font-size: 0.7rem;
-      font-weight: 500;
-      padding: 0.05rem 0.42rem;
-      border-radius: 0.375rem;
-      margin: 0 0.12rem;
-      vertical-align: baseline;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>DocuMind · Document Q&amp;A</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
 </head>
-<body class="bg-[#09090b] text-zinc-100 h-screen flex flex-col overflow-hidden font-sans antialiased selection:bg-cyan-500/25 selection:text-cyan-200">
-  <!-- Header -->
-  <header class="h-16 border-b border-zinc-800/80 bg-[#111114]/90 backdrop-blur px-6 flex items-center justify-between shrink-0">
-    <div class="flex items-center gap-3.5">
-      <div class="w-9 h-9 rounded-lg bg-zinc-900 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-mono text-sm font-medium">
-        DM
-      </div>
-      <div class="flex items-center gap-3">
-        <h1 class="text-[15px] font-semibold tracking-tight text-white">DocuMind RAG</h1>
-        <span class="hidden sm:inline-block font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800">
-          pgvector + Gemini
-        </span>
-      </div>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M3 9 16 2l13 7-13 7zM3 16l13 7 13-7M3 23l13 7 13-7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <h1>DocuMind</h1>
+      <span class="tag">LangGraph RAG</span>
     </div>
-
-    <div class="flex items-center gap-3">
-      <label class="hidden sm:flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5">
-        <span>Top-K</span>
-        <select id="topKSelect" class="bg-transparent font-mono text-cyan-400 font-medium focus:outline-none cursor-pointer">
-          <option value="3" class="bg-zinc-900">3</option>
-          <option value="4" selected class="bg-zinc-900">4</option>
-          <option value="6" class="bg-zinc-900">6</option>
-        </select>
-      </label>
-
-      <div class="inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-        <span>Index Active</span>
-      </div>
-    </div>
+    <div class="row"><span id="state" role="status">Checking index…</span><a href="/docs">API docs ↗</a></div>
   </header>
-
-  <!-- Workspace -->
-  <main class="flex-1 max-w-[1360px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 overflow-hidden">
-    <!-- Sources Panel -->
-    <aside class="lg:col-span-4 bg-[#111114] border border-zinc-800/80 rounded-xl p-5 flex flex-col gap-4 overflow-hidden">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Documents</h2>
-        <span id="docCountBadge" class="font-mono text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-2.5 py-0.5 rounded-md">
-          0 indexed
-        </span>
+  <main>
+    <aside>
+      <div class="row spread">
+        <h2>Knowledge base</h2>
+        <button id="reload" class="link">Refresh</button>
       </div>
-
-      <form id="uploadForm" class="flex flex-col gap-3">
-        <label id="dropZone" for="fileInput"
-          class="border border-dashed border-zinc-700/90 hover:border-cyan-500/60 bg-[#09090b]/80 hover:bg-zinc-900/70 rounded-xl p-4 text-center cursor-pointer transition">
-          <input id="fileInput" type="file" accept=".pdf,.md,.txt" class="hidden" />
-          <p class="text-xs font-medium text-zinc-200">
-            Drop <span class="text-cyan-400">PDF, MD, or TXT</span> to index
-          </p>
-          <p id="selectedFileName" class="font-mono text-[11px] text-zinc-500 mt-1 truncate">
-            Click to select a file
-          </p>
-        </label>
-
-        <button type="submit" id="uploadBtn" disabled
-          class="w-full py-2.5 px-4 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:bg-zinc-900 disabled:text-zinc-600 disabled:border disabled:border-zinc-800 text-zinc-950 font-semibold text-xs tracking-wide uppercase transition">
-          Ingest & Embed
-        </button>
+      <form id="auth" hidden>
+        <label for="token">API token</label>
+        <div class="row"><input type="password" id="token" autocomplete="off" required><button>Unlock</button></div>
       </form>
-
-      <div id="uploadStatus" class="hidden font-mono text-xs rounded-lg px-3 py-2 border"></div>
-
-      <div class="border-t border-zinc-800/80 pt-3.5 flex-1 flex flex-col overflow-hidden">
-        <h3 class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2.5">Vector Store</h3>
-        <ul id="docList" class="space-y-2 overflow-y-auto pr-1 flex-1"></ul>
-      </div>
+      <form id="upload">
+        <label id="drop">
+          <input id="file" type="file" accept=".pdf,.md,.txt" required>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M12 16V3M6 9l6-6 6 6M4 15v5h16v-5"/>
+          </svg>
+          <strong id="picked">Choose a file or drop it here</strong>
+          <small>PDF, Markdown or TXT · Up to 8 MiB</small>
+        </label>
+        <button id="index" disabled>Index document</button>
+      </form>
+      <p id="notice" role="status" hidden></p>
+      <div class="row spread"><h3>Documents</h3><span id="count" class="tag">0</span></div>
+      <ul id="files"></ul>
+      <button class="link" id="more" hidden>Load more documents</button>
     </aside>
-
-    <!-- Chat & Grounded Citations Panel -->
-    <section class="lg:col-span-8 bg-[#111114] border border-zinc-800/80 rounded-xl flex flex-col overflow-hidden">
-      <div id="chatLog" class="flex-1 overflow-y-auto p-6 space-y-5">
-        <div id="emptyState" class="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-8">
-          <div class="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center font-mono text-xs text-cyan-400 mb-3.5">
-            RAG
-          </div>
-          <h3 class="text-base font-semibold text-white">Query Grounded Knowledge</h3>
-          <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-            Responses are synthesized strictly from top-<code class="font-mono text-cyan-300">pgvector</code> cosine matches with inline source verification.
-          </p>
-          <div class="mt-5 flex flex-wrap justify-center gap-2">
-            <button type="button" onclick="usePrompt('Summarize the core technical skills and backend frameworks mentioned.')"
-              class="text-xs bg-zinc-900 hover:bg-zinc-800/90 text-zinc-300 border border-zinc-800 px-3 py-1.5 rounded-lg transition">
-              Summarize core skills & stack
-            </button>
-            <button type="button" onclick="usePrompt('What key projects and engineering experience are listed?')"
-              class="text-xs bg-zinc-900 hover:bg-zinc-800/90 text-zinc-300 border border-zinc-800 px-3 py-1.5 rounded-lg transition">
-              List projects & experience
-            </button>
-          </div>
+    <section aria-label="Document questions">
+      <div class="toolbar row spread">
+        <div class="row"><label for="scope">Search</label><select id="scope"><option value="">All documents</option></select></div>
+        <div class="row"><label for="top">Top K</label><select id="top"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option><option>10</option></select></div>
+      </div>
+      <div id="history" role="log" aria-live="polite">
+        <div id="intro">
+          <svg viewBox="0 0 140 56" aria-hidden="true" width="140" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M18 28H32C46 28 42 10 57 10H81M32 28C46 28 42 46 57 46H81M91 10C104 10 98 28 115 28H122M91 46C104 46 98 28 115 28"/>
+            <circle cx="13" cy="28" r="5"/><circle cx="86" cy="10" r="5"/><circle cx="86" cy="46" r="5"/><circle cx="127" cy="28" r="5"/>
+          </svg>
+          <h2 id="welcome">Checking your documents</h2>
+          <p id="hint"></p>
+          <div id="starters"></div>
         </div>
       </div>
-
-      <div class="border-t border-zinc-800/80 bg-[#09090b]/70 p-4 shrink-0">
-        <form id="chatForm" class="flex gap-2.5">
-          <input id="questionInput" type="text" autocomplete="off"
-            placeholder="Ask a question about your indexed documents..."
-            class="flex-1 bg-[#111114] border border-zinc-800 rounded-lg px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500/70 transition" required />
-          <button type="submit" id="askBtn"
-            class="px-5 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-zinc-950 text-xs font-semibold uppercase tracking-wide transition shrink-0">
-            Query
-          </button>
-        </form>
-      </div>
+      <form id="chat">
+        <div class="row">
+          <input id="question" aria-label="Question" placeholder="Ask about your documents…" autocomplete="off" maxlength="4000" required>
+          <button id="ask" disabled>Ask ↑</button>
+        </div>
+        <small>Each question runs independently. Open a citation to check the original passage.</small>
+      </form>
     </section>
   </main>
-
-  <script>
-    const docList = document.getElementById("docList");
-    const docCountBadge = document.getElementById("docCountBadge");
-    const fileInput = document.getElementById("fileInput");
-    const selectedFileName = document.getElementById("selectedFileName");
-    const uploadBtn = document.getElementById("uploadBtn");
-    const uploadStatus = document.getElementById("uploadStatus");
-    const chatLog = document.getElementById("chatLog");
-    const dropZone = document.getElementById("dropZone");
-
-    function escapeHtml(str) {
-      const div = document.createElement("div");
-      div.textContent = str;
-      return div.innerHTML;
-    }
-
-    function renderMarkdownSafe(mdText) {
-      const rawHtml = marked.parse(mdText || "");
-      const cleanHtml = DOMPurify.sanitize(rawHtml);
-      return cleanHtml.replace(/\[Source\s+(\d+(?:,\s*Source\s+\d+)*)\]/g, '<span class="cite-badge">Source $1</span>');
-    }
-
-    function usePrompt(text) {
-      const input = document.getElementById("questionInput");
-      input.value = text;
-      input.focus();
-    }
-
-    fileInput.addEventListener("change", () => {
-      if (fileInput.files.length > 0) {
-        selectedFileName.textContent = fileInput.files[0].name;
-        selectedFileName.classList.replace("text-zinc-500", "text-cyan-300");
-        uploadBtn.disabled = false;
-      }
-    });
-
-    ["dragenter", "dragover"].forEach(evt => {
-      dropZone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropZone.classList.add("border-cyan-500", "bg-zinc-900");
-      });
-    });
-
-    ["dragleave", "drop"].forEach(evt => {
-      dropZone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropZone.classList.remove("border-cyan-500", "bg-zinc-900");
-      });
-    });
-
-    dropZone.addEventListener("drop", (e) => {
-      if (e.dataTransfer.files.length > 0) {
-        fileInput.files = e.dataTransfer.files;
-        fileInput.dispatchEvent(new Event("change"));
-      }
-    });
-
-    function showUploadBanner(message, isError = false) {
-      uploadStatus.textContent = message;
-      uploadStatus.className = isError
-        ? "font-mono text-xs rounded-lg px-3 py-2 border bg-rose-950/50 border-rose-800/60 text-rose-300"
-        : "font-mono text-xs rounded-lg px-3 py-2 border bg-emerald-950/50 border-emerald-800/60 text-emerald-300";
-    }
-
-    async function loadDocs() {
-      const res = await fetch("/documents");
-      const docs = await res.json();
-      docCountBadge.textContent = `${docs.length} ${docs.length === 1 ? "file" : "files"}`;
-      docList.innerHTML = docs.length
-        ? docs.map(d => `
-            <li class="flex items-center justify-between gap-2 bg-[#09090b] border border-zinc-800/90 hover:border-zinc-700 rounded-lg px-3.5 py-2.5 transition">
-              <div class="min-w-0">
-                <p class="text-xs text-zinc-200 font-medium truncate" title="${escapeHtml(d.filename)}">${escapeHtml(d.filename)}</p>
-                <p class="font-mono text-[11px] text-zinc-500 mt-0.5">${d.chunk_count} chunks • 768d</p>
-              </div>
-              <button onclick="deleteDoc(${d.id})" class="text-[11px] text-zinc-500 hover:text-rose-400 px-2 py-1 rounded transition shrink-0">
-                Delete
-              </button>
-            </li>`).join("")
-        : `<li class="text-xs text-zinc-500 bg-[#09090b]/60 border border-zinc-800/60 rounded-lg p-3.5 text-center">No documents indexed yet.</li>`;
-    }
-
-    async function deleteDoc(id) {
-      await fetch(`/documents/${id}`, { method: "DELETE" });
-      loadDocs();
-    }
-
-    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const file = fileInput.files[0];
-      if (!file) return;
-
-      uploadBtn.disabled = true;
-      uploadBtn.textContent = "Embedding...";
-      showUploadBanner("Chunking document & generating embeddings...");
-
-      const fd = new FormData();
-      fd.append("file", file);
-
-      try {
-        const res = await fetch("/ingest", { method: "POST", body: fd });
-        const data = await res.json();
-        if (res.ok) {
-          showUploadBanner(`Indexed ${data.filename} (${data.chunk_count} chunks)`);
-        } else {
-          showUploadBanner(data.detail || "Ingestion failed.", true);
-        }
-      } catch (err) {
-        showUploadBanner("Network error during ingestion.", true);
-      }
-
-      uploadBtn.textContent = "Ingest & Embed";
-      fileInput.value = "";
-      selectedFileName.textContent = "Click to select a file";
-      selectedFileName.classList.replace("text-cyan-300", "text-zinc-500");
-      loadDocs();
-    });
-
-    document.getElementById("chatForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = document.getElementById("questionInput");
-      const askBtn = document.getElementById("askBtn");
-      const topK = parseInt(document.getElementById("topKSelect").value, 10);
-      const q = input.value.trim();
-      if (!q) return;
-
-      const emptyState = document.getElementById("emptyState");
-      if (emptyState) emptyState.remove();
-
-      input.value = "";
-      askBtn.disabled = true;
-
-      chatLog.innerHTML += `
-        <div class="flex justify-end">
-          <div class="max-w-[78%] bg-zinc-800 border border-zinc-700/80 text-white rounded-xl rounded-tr-sm px-4 py-2.5 text-sm">
-            ${escapeHtml(q)}
-          </div>
-        </div>`;
-
-      const pendingId = "msg-" + Date.now();
-      chatLog.innerHTML += `
-        <div id="${pendingId}" class="flex justify-start">
-          <div class="bg-[#09090b] border border-zinc-800 rounded-xl rounded-tl-sm px-4 py-3 font-mono text-xs text-zinc-400 flex items-center gap-2.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
-            Retrieving pgvector matches & generating answer...
-          </div>
-        </div>`;
-      chatLog.scrollTop = chatLog.scrollHeight;
-
-      const t0 = performance.now();
-      try {
-        const res = await fetch("/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question: q, top_k: topK })
-        });
-        const data = await res.json();
-        const elapsedMs = Math.round(performance.now() - t0);
-        const sources = data.sources || [];
-
-        const sourcesHtml = sources.length ? `
-          <details class="mt-3.5 pt-3 border-t border-zinc-800/90">
-            <summary class="font-mono text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer select-none flex items-center justify-between">
-              <span>${sources.length} Grounded Sources</span>
-              <span class="text-zinc-500">${elapsedMs}ms</span>
-            </summary>
-            <div class="mt-2.5 space-y-2">
-              ${sources.map(s => `
-                <div class="text-xs bg-[#09090b] border border-zinc-800/90 rounded-lg p-2.5">
-                  <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="font-mono text-[11px] text-cyan-400">[Source ${s.source_id}] ${escapeHtml(s.filename)} #${s.chunk_index}</span>
-                    <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/50">
-                      ${(s.similarity * 100).toFixed(1)}%
-                    </span>
-                  </div>
-                  <p class="text-zinc-400 text-[11px] leading-relaxed">"${escapeHtml(s.excerpt)}"</p>
-                </div>`).join("")}
-            </div>
-          </details>` : "";
-
-        document.getElementById(pendingId).outerHTML = `
-          <div class="flex justify-start">
-            <div class="max-w-[90%] bg-[#09090b]/90 border border-zinc-800 rounded-xl rounded-tl-sm px-4 py-3.5 text-sm">
-              <div class="prose-rag">${renderMarkdownSafe(data.answer)}</div>
-              ${sourcesHtml}
-            </div>
-          </div>`;
-      } catch (err) {
-        document.getElementById(pendingId).outerHTML = `
-          <div class="font-mono text-xs text-rose-300 bg-rose-950/40 border border-rose-800/60 rounded-lg p-3">
-            Connection error. Verify Uvicorn is running on port 8000.
-          </div>`;
-      }
-
-      askBtn.disabled = false;
-      chatLog.scrollTop = chatLog.scrollHeight;
-    });
-
-    loadDocs();
-  </script>
 </body>
 </html>
