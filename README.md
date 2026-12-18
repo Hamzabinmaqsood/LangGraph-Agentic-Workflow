@@ -1,6 +1,14 @@
-# DocuMind | LangGraph Agentic RAG
+# CiteTrail | LangGraph Agentic RAG
 
-Ask a question about indexed documents. DocuMind returns an answer with passage-level citations or explains why it could not verify one. Inspect the search attempts, matching chunks, verification outcome and node timings in the browser or through FastAPI.
+**Built by [Hamza Bin Maqsood](https://github.com/Hamzabinmaqsood)**
+
+Ask a question about indexed documents. CiteTrail returns an answer with passage-level citations or explains why it could not verify one. Inspect the search attempts, matching chunks, verification outcome and node timings in the browser or through FastAPI.
+
+![CiteTrail workspace with document filters, an adjustable retrieval limit and starter questions](docs/citetrail-workspace.png)
+
+[Verified answer and execution trace](docs/citetrail-answer.png) · [Dark theme](docs/citetrail-dark.png)
+
+Screenshots use fictional documents and the local evaluation provider. The timings shown exclude hosted Gemini inference.
 
 [Original code audit](docs/audit.md) · [Typed workflow](app/agent/workflow.py) · [Evaluation data](eval/dataset.json) · [Measured results](eval/results-baseline.json) · [MCP tools](mcp_server.py)
 
@@ -90,13 +98,22 @@ Set `GEMINI_API_KEY` in the untracked `.env` and restart the API before indexing
 
 New Compose volumes run `infra/init.sql`. Existing volumes retain their credentials and data. The extension command above also handles pre-existing development volumes. The API bootstraps tables and the cosine HNSW index when enabled. No existing vectors are converted. See the [compatibility checks](docs/audit.md#compatibility-and-limits) before reusing a database.
 
-### First request
+### Try CiteTrail in the browser
+
+1. Open the [workspace](http://127.0.0.1:8000/) with a Gemini key configured. On an empty index, choose **Try a sample** to read the fictional backup policy. **Index sample** sends it to Gemini for embedding and saves it in PostgreSQL until deleted. Normal API charges may apply. You can also upload a PDF, Markdown or text document.
+2. Select the document you want to search or choose **All documents**. The starter actions adapt to the selection. **Top K** limits passages per search. Press Enter to send a question or Shift+Enter to add a line.
+3. The sample preloads “How long are backups retained?” Send it, then select a numbered citation to inspect the exact quote. Copy the answer with its references or expand **Agent Execution Trace** to review retries and timings.
+4. Ask “What is the insurance premium?” with only the sample selected. The agent should decline after two searches. **New chat** clears the on-screen messages and keeps the index. Each question runs independently.
+
+The side panel collapses on desktop and opens as a drawer on phones. Use the moon or sun in the header to switch themes. The browser saves the theme preference locally. The app serves its own fonts, icons and artwork.
+
+### First API request
 
 In a second Bash terminal, use a disposable sample document. These examples assume local access with `API_TOKEN` empty. With a token configured, include `-H "Authorization: Bearer $API_TOKEN"` on each data request using a token from your shell.
 
 ```bash
-printf 'Encrypted backups are retained for 21 days. The backup region is Dublin.\n' > /tmp/documind-demo.txt
-curl -fsS -F file=@/tmp/documind-demo.txt http://127.0.0.1:8000/ingest
+printf 'Encrypted backups are retained for 21 days. The backup region is Dublin.\n' > /tmp/citetrail-demo.txt
+curl -fsS -F file=@/tmp/citetrail-demo.txt http://127.0.0.1:8000/ingest
 curl -fsS http://127.0.0.1:8000/documents
 curl -fsS http://127.0.0.1:8000/chat -H 'Content-Type: application/json' \
   -d '{"question":"How long are encrypted backups retained?","top_k":4}'
@@ -133,7 +150,7 @@ See [`.env.example`](.env.example) and [`app/config.py`](app/config.py). Environ
 | `MODEL_TIMEOUT_SECONDS` | 20 seconds per SDK operation including up to three attempts for transient failures. The graph's one search retry is a separate limit. |
 | `CHAT_TIMEOUT_SECONDS`, `INGEST_TIMEOUT_SECONDS` | Overall processing deadlines of 90 and 180 seconds respectively. |
 | `API_TOKEN` | Empty for trusted local use. If set, the data endpoints require a shared bearer token. Enter it in the browser unlock form. The UI keeps it in memory. |
-| `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY`, `LANGCHAIN_PROJECT` | Set the flag to `true` and supply a key to enable LangSmith. Project defaults to `documind-rag`. Missing credentials leave local timings enabled. |
+| `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY`, `LANGCHAIN_PROJECT` | Set the flag to `true` and supply a key to enable LangSmith. Project defaults to `citetrail-rag`. Missing credentials leave local timings enabled. |
 
 The LangSmith client hides run inputs and outputs. Metadata, errors and timing information can still leave the process. Keep tracing disabled unless the destination is approved. Gemini receives document text for embeddings and relevant excerpts for generation. Ingestion uses 900-character windows with 150-character overlap and L2-normalized batches of up to 16 vectors.
 
@@ -143,9 +160,9 @@ Start the database as above. The script creates a randomly named schema, indexes
 
 ```bash
 python eval/run_eval.py
-python eval/run_eval.py --top-k 4 --repeat 5 > /tmp/documind-repeat.json
+python eval/run_eval.py --top-k 4 --repeat 5 > /tmp/citetrail-repeat.json
 # Sends the synthetic corpus and questions to Gemini and can incur charges
-python eval/run_eval.py --provider gemini > /tmp/documind-gemini.json
+python eval/run_eval.py --provider gemini > /tmp/citetrail-gemini.json
 ```
 
 ### Measured local baseline
@@ -179,7 +196,7 @@ It speaks MCP over stdio and waits for a client. No web server or listening port
 ```json
 {
   "mcpServers": {
-    "documind": {
+    "citetrail": {
       "command": "/absolute/path/to/repo/.venv/bin/python",
       "args": ["/absolute/path/to/repo/mcp_server.py"],
       "cwd": "/absolute/path/to/repo"
@@ -206,7 +223,7 @@ python -m mypy app eval mcp_server.py
 # Use the local disposable Compose database or a dedicated test instance
 export TEST_DATABASE_URL=postgresql+asyncpg://raguser:ragpassword@localhost:5432/ragdb
 python -m pytest -q
-docker build -t documind-rag .
+docker build -t citetrail-rag .
 ```
 
 PowerShell users can set `$env:TEST_DATABASE_URL` to the same URL before pytest. With no test URL the database integration tests are skipped. Tests use simulated provider responses and a mocked LangSmith client. No paid calls are needed.
