@@ -3,7 +3,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from time import perf_counter
-from typing import Literal, TypedDict
+from typing import Literal, Protocol, TypedDict
 
 from langchain_core.tracers import LangChainTracer
 from langgraph.graph import END, START, StateGraph
@@ -33,7 +33,11 @@ class State(TypedDict, total=False):
 Node = Callable[[State], Awaitable[State]]
 
 
-def timed(node: Node) -> Node:
+class GraphNode(Protocol):
+    def __call__(self, state: State) -> Awaitable[State]: ...
+
+
+def timed(node: Node) -> GraphNode:
     async def run(state: State) -> State:
         start = perf_counter()
         updates = await node(state)
@@ -185,8 +189,12 @@ class Workflow:
             callbacks.append(
                 LangChainTracer(client=self.client, project_name=self.settings.langchain_project)
             )
-        # Disable ambient auto-tracing. Only the explicit redacted callback may export data.
-        with tracing_context(enabled=False):
+        # Override ambient settings, including a tracing flag without a key.
+        with tracing_context(
+            enabled=self.client is not None,
+            client=self.client,
+            project_name=self.settings.langchain_project,
+        ):
             state = await self.graph.ainvoke(
                 State(request=request, retry_count=0, trace=[]),
                 config={"callbacks": callbacks, "recursion_limit": 14},

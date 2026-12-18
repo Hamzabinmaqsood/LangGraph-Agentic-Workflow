@@ -20,7 +20,7 @@ if __package__ in (None, ""):
 
 from app.config import Settings
 from app.main import create_app
-from app.provider import Gemini
+from app.provider import Gemini, Provider
 from app.rag_service import KnowledgeBase, chunk_text
 from app.schemas import ChatResponse
 from eval.baseline import Baseline
@@ -113,6 +113,7 @@ async def evaluate(args: argparse.Namespace) -> dict:
     ):
         raise ValueError("Check dataset cases and gold chunk references.")
     settings = Settings(api_token=SecretStr(""), langchain_tracing_v2=False)
+    provider: Provider
     if args.provider == "gemini":
         if not settings.gemini_api_key.get_secret_value().strip():
             raise ValueError("Set GEMINI_API_KEY for live evaluation.")

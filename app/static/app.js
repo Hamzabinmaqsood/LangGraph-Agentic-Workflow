@@ -156,6 +156,10 @@ el("upload").onsubmit = async event => {
   finally { indexing = false; controls(); }
 };
 
+function quantity(count, singular, plural = singular + "s") {
+  return count + " " + (count === 1 ? singular : plural);
+}
+
 function responseCard(card, result) {
   const ok = result.groundedness === "verified";
   card.replaceChildren(node("small", (ok ? "Verified" : "Abstained") + " · " +
@@ -187,15 +191,17 @@ function responseCard(card, result) {
   if (quotes.size) card.append(citations);
   const trace = node("details", "");
   trace.append(node("summary", "Agent Execution Trace"),
-    node("p", result.retry_count + " retries · " + result.retrieved.length +
-      " final matches · " + quotes.size + " citations", "meta"));
+    node("p", quantity(result.retry_count, "retry", "retries") + " · " +
+      quantity(result.retrieved.length, "final match", "final matches") + " · " +
+      quantity(quotes.size, "citation"), "meta"));
   for (const step of result.trace) {
     const row = node("div", "", "step");
     row.append(node("span", step.attempt + " / " + step.node.replaceAll("_", " ")),
-      node("span", (step.count == null ? "" : step.count + " items · ") +
+      node("span", (step.count == null ? "" : quantity(step.count, "item") + " · ") +
         step.latency_ms.toFixed(2) + " ms"));
     trace.append(row);
   }
+  trace.ontoggle = () => { if (trace.open) trace.scrollIntoView({ block: "nearest" }); };
   card.append(trace);
 }
 

@@ -10,7 +10,7 @@ from fastapi import Path as PathParam
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from starlette._utils import get_route_path
 from starlette.datastructures import Headers
@@ -18,7 +18,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.agent.workflow import Workflow
 from app.config import Settings
-from app.database import Database, make_engine
+from app.database import Database, DocumentChunk, make_engine
 from app.errors import ServiceError
 from app.provider import Gemini
 from app.rag_service import MAX_BYTES, KnowledgeBase
@@ -129,7 +129,7 @@ def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
     @api.get("/health")
     async def health() -> Health:
         async with asyncio.timeout(5), store.db.sessions() as session:
-            await session.execute(text("SELECT 1 FROM document_chunks LIMIT 1"))
+            await session.execute(select(DocumentChunk.id).limit(1))
         return Health(model_configured=bool(settings.gemini_api_key.get_secret_value().strip()))
 
     @api.get("/documents")

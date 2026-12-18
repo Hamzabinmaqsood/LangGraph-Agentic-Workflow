@@ -79,11 +79,12 @@ class Gemini:
 
     async def embed(self, texts: list[str], *, query: bool) -> list[list[float]]:
         dim = self.settings.embedding_dimensions
-        vectors = []
+        vectors: list[list[float]] = []
         for start in range(0, len(texts), 16):
             batch = texts[start : start + 16]
-            response = await self._call(
-                lambda batch=batch: self._models().embed_content(
+
+            async def embed_batch(batch: list[str] = batch) -> types.EmbedContentResponse:
+                return await self._models().embed_content(
                     model=self.settings.embedding_model,
                     contents=batch,
                     config=types.EmbedContentConfig(
@@ -91,7 +92,8 @@ class Gemini:
                         output_dimensionality=dim,
                     ),
                 )
-            )
+
+            response = await self._call(embed_batch)
             if len(response.embeddings or []) != len(batch):
                 raise ServiceError(502, "Incomplete embedding batch.")
             vectors.extend(normalize(item.values or [], dim) for item in response.embeddings or [])

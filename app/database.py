@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
+from sqlalchemy import Connection, DateTime, ForeignKey, Index, MetaData, String, Text, func, text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -75,13 +75,11 @@ class Database:
                 )
 
 
-def create_tables(conn, dimensions: int) -> None:
+def create_tables(conn: Connection, dimensions: int) -> None:
     # Copy metadata so tests, workers and evaluation schemas never mutate the shared ORM.
-    from sqlalchemy import MetaData
-
     metadata = MetaData()
-    Document.__table__.to_metadata(metadata)
-    chunks = DocumentChunk.__table__.to_metadata(metadata)
+    Base.metadata.tables[Document.__tablename__].to_metadata(metadata)
+    chunks = Base.metadata.tables[DocumentChunk.__tablename__].to_metadata(metadata)
     chunks.c.embedding.type = Vector(dimensions)
     metadata.create_all(conn)
     for index in chunks.indexes:
