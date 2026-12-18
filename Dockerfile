@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 documind
 COPY app/ ./app/
+COPY eval/*.py eval/dataset.json ./eval/
 COPY mcp_server.py .
 USER documind
 EXPOSE 8000

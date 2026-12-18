@@ -32,9 +32,43 @@ Routing is bounded and deterministic given model decisions. A verifier using the
 
 ## Local setup
 
-Use Python 3.12, Docker Compose v2 and a Gemini API key for real ingestion and chat. The local benchmark needs PostgreSQL but no hosted model key. The stack uses FastAPI, Pydantic v2, LangGraph, SQLAlchemy Async, asyncpg, PostgreSQL 16 with pgvector, Google Gen AI, optional LangSmith, FastMCP and a self-hosted HTML/CSS/JavaScript interface.
+Use Docker Compose with Linux containers. The API image includes Python 3.12. A Gemini API key enables real ingestion and chat. The local benchmark needs PostgreSQL but no hosted model key. The stack uses FastAPI, Pydantic v2, LangGraph, SQLAlchemy Async, asyncpg, PostgreSQL 16 with pgvector, Google Gen AI, optional LangSmith, FastMCP and a self-hosted HTML/CSS/JavaScript interface.
 
-Run from the repository root. The following commands use Bash.
+### Windows PowerShell 5.1 with Docker Desktop
+
+Use this path if Python 3.12 is missing or you prefer to leave your existing Python installation alone. Open Docker Desktop and wait for the engine to start. Run the following from the project folder.
+
+```powershell
+docker info --format '{{.OSType}}'
+```
+
+Continue when the output is `linux`. An error about `dockerDesktopLinuxEngine` means the Docker client cannot reach the Linux engine. Check Docker Desktop, switch to Linux containers if necessary and retry the check. If Docker Desktop reports a WSL error, check `wsl.exe --status`.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad.exe .env
+```
+
+Set `GEMINI_API_KEY` locally, save and close the editor. You can leave it blank for the health check and sample benchmark. No local virtual environment, pip or PowerShell execution policy change is needed.
+
+```powershell
+docker compose --profile app up -d --build --wait
+if ($LASTEXITCODE -ne 0) { throw 'Check docker compose --profile app logs --tail 50' }
+Invoke-RestMethod http://127.0.0.1:8000/health
+Start-Process 'http://127.0.0.1:8000/'
+```
+
+Run the optional sample evaluation inside the API container.
+
+```powershell
+docker compose --profile app exec -T api python eval/run_eval.py
+```
+
+The `app` profile connects to the bundled database at `db:5432` and overrides the host-side `DATABASE_URL`. Use a URL-safe local `POSTGRES_PASSWORD`. Both published ports are loopback-only. After editing `.env`, run `docker compose --profile app up -d --wait` again. Stop both services with `docker compose --profile app down`. This preserves the named database volume.
+
+### Native Python 3.12 with a containerized database
+
+Use this alternative for local development and pytest. Run the following commands in Bash from the repository root.
 
 ```bash
 python3.12 -m venv .venv
@@ -173,4 +207,4 @@ docker build -t documind-rag .
 
 PowerShell users can set `$env:TEST_DATABASE_URL` to the same URL before pytest. With no test URL the database integration tests are skipped. Tests use simulated provider responses and a mocked LangSmith client. No paid calls are needed.
 
-The [Dockerfile](Dockerfile) runs the API as a non-root user. Supply runtime secrets separately. Compose starts only the database. Before exposing this shared corpus, enable the token, terminate TLS, enforce request and rate limits at the gateway, isolate untrusted PDF parsing, and set up backups and restore drills. Use separate identity and authorization controls for tenant isolation. Chat is stateless and each request stands alone.
+The [Dockerfile](Dockerfile) runs the API as a non-root user. Supply runtime secrets separately. Plain Compose starts only the database. The optional `app` profile also builds and starts the API. Before exposing this shared corpus, enable the token, terminate TLS, enforce request and rate limits at the gateway, isolate untrusted PDF parsing, and set up backups and restore drills. Use separate identity and authorization controls for tenant isolation. Chat is stateless and each request stands alone.

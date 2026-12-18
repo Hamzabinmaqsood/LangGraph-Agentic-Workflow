@@ -1,6 +1,10 @@
 *
 !app/
 !app/**
+!eval/
+eval/*
+!eval/*.py
+!eval/dataset.json
 !requirements.txt
 !mcp_server.py
 **/__pycache__

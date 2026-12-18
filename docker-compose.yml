@@ -1,4 +1,24 @@
 services:
+  api:
+    profiles: ["app"]
+    build: .
+    env_file: .env
+    environment:
+      # Use the local Compose database. The host-side URL points at localhost.
+      DATABASE_URL: "postgresql+asyncpg://raguser:${POSTGRES_PASSWORD:-ragpassword}@db:5432/ragdb"
+      PORT: "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4).close()"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 10s
+
   db:
     image: pgvector/pgvector:pg16
     restart: unless-stopped

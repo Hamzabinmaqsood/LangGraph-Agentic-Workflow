@@ -9,6 +9,30 @@ permissions:
   contents: read
 
 jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start the local stack with the sample configuration
+        run: |
+          cp .env.example .env
+          docker compose --profile app up -d --build --wait
+      - name: Verify the API, UI and key-free benchmark
+        run: |
+          curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'DocuMind'
+          docker compose --profile app exec -T api python eval/run_eval.py > "$RUNNER_TEMP/result.json"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["summary"]["requests"] == 18' "$RUNNER_TEMP/result.json"
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --profile app logs --tail 100
+      - name: Stop the disposable runner stack
+        if: always()
+        run: docker compose --profile app down
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 12
