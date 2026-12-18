@@ -16,10 +16,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Start the local stack with the sample configuration
+      - name: Start the stack while host port 5432 is unavailable
         run: |
           cp .env.example .env
-          docker compose --profile app up -d --build --wait
+          python - <<'PY'
+          import json
+          import socket
+          import subprocess
+
+          compose = ["docker", "compose"]
+          def db_ports(*args):
+              config = subprocess.check_output([*compose, *args, "config", "--format", "json"])
+              return json.loads(config)["services"]["db"].get("ports", [])
+
+          assert not db_ports("--profile", "app")
+          ports = db_ports("-f", "docker-compose.yml", "-f", "docker-compose.host.yml")
+          assert ports[0]["host_ip"] == "127.0.0.1" and ports[0]["target"] == 5432
+          with socket.socket() as reserved:
+              reserved.bind(("127.0.0.1", 5432))
+              reserved.listen()
+              subprocess.run([*compose, "--profile", "app", "up", "-d", "--build", "--wait"], check=True)
+          PY
       - name: Verify the API, UI and key-free benchmark
         run: |
           curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'

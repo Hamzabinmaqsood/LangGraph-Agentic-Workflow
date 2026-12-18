@@ -64,7 +64,9 @@ Run the optional sample evaluation inside the API container.
 docker compose --profile app exec -T api python eval/run_eval.py
 ```
 
-The `app` profile connects to the bundled database at `db:5432` and overrides the host-side `DATABASE_URL`. Use a URL-safe local `POSTGRES_PASSWORD`. Both published ports are loopback-only. After editing `.env`, run `docker compose --profile app up -d --wait` again. Stop both services with `docker compose --profile app down`. This preserves the named database volume.
+The `app` profile publishes only the web service at `127.0.0.1:8000`. It connects to PostgreSQL at `db:5432` on the Compose network and overrides the host-side `DATABASE_URL`. Windows can reserve port 5432 or use it for another database without affecting the app. Use a URL-safe local `POSTGRES_PASSWORD`.
+
+If a previous build failed to bind `127.0.0.1:5432`, run `git pull --ff-only` followed by `docker compose --profile app up -d --wait`. Compose applies the new network settings and keeps the existing database volume. Use the same Compose command after changing `.env`. Stop both services with `docker compose --profile app down`.
 
 ### Native Python 3.12 with a containerized database
 
@@ -75,10 +77,12 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 cp -n .env.example .env
-docker compose up -d --wait db
+docker compose -f docker-compose.yml -f docker-compose.host.yml up -d --wait db
 docker compose exec -T db psql -U raguser -d ragdb -c 'CREATE EXTENSION IF NOT EXISTS vector;'
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+The extra file [docker-compose.host.yml](docker-compose.host.yml) publishes PostgreSQL on loopback for clients outside Docker, including native pytest and MCP. If 5432 is unavailable, set `POSTGRES_HOST_PORT=15432` in `.env`, use the same host port in `DATABASE_URL` and `TEST_DATABASE_URL`, and rerun the two-file Compose command. PostgreSQL always uses port 5432 inside its container.
 
 On Windows PowerShell, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1`. Copy the template with `if (!(Test-Path .env)) { Copy-Item .env.example .env }`. The remaining Python and Compose commands are the same.
 
