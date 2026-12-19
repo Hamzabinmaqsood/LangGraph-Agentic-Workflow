@@ -31,6 +31,7 @@ async def test_workspace_and_assets_available_before_unlock(settings):
     async with client(settings, Mock()) as http:
         page = await http.get("/")
         assert page.status_code == 200
+        assert 'data-theme="dark"' in page.text
         assert "default-src 'self'" in page.headers["Content-Security-Policy"]
         info = (await http.get("/openapi.json")).json()["info"]
         assert info["title"].startswith("CiteTrail") and "CiteTrail" in page.text

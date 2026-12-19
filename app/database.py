@@ -2,8 +2,10 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import Connection, DateTime, ForeignKey, Index, MetaData, String, Text, func, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.pool import NullPool
 
 from app.config import Settings
 
@@ -42,8 +44,20 @@ hnsw = Index(
 
 
 def make_engine(settings: Settings) -> AsyncEngine:
+    raw = settings.database_url.get_secret_value().strip()
+    if raw.startswith("postgres://"):
+        raw = "postgresql://" + raw.removeprefix("postgres://")
+    url = make_url(raw)
+    if url.drivername in {"postgresql", "postgresql+psycopg"}:
+        # Use libpq for Neon URLs. Preserve sslmode, channel_binding and escaped credentials.
+        return create_async_engine(
+            url.set(drivername="postgresql+psycopg"),
+            poolclass=NullPool,
+            hide_parameters=True,
+            connect_args={"connect_timeout": 10, "prepare_threshold": None},
+        )
     return create_async_engine(
-        settings.database_url.get_secret_value(),
+        url,
         pool_pre_ping=True,
         hide_parameters=True,
         pool_timeout=10,

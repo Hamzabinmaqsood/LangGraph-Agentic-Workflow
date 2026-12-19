@@ -19,6 +19,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.agent.workflow import Workflow
 from app.config import Settings
 from app.database import Database, DocumentChunk, make_engine
+from app.demo import demo_router
 from app.errors import ServiceError
 from app.provider import Gemini
 from app.rag_service import MAX_BYTES, KnowledgeBase
@@ -31,7 +32,8 @@ logger = logging.getLogger(__name__)
 class RequestGuard:
     """Authenticate before parsing multipart bodies and cap streamed requests."""
 
-    def __init__(self, app: ASGIApp, token: str):
+    def __init__(self, app: ASGIApp, token: str, upload_limit: int):
+        self.upload_limit = upload_limit
         self.app = app
         self.token = token
 
@@ -52,7 +54,7 @@ class RequestGuard:
                     headers={"WWW-Authenticate": "Bearer"},
                 )(scope, receive, send)
                 return
-        limit = MAX_BYTES + 65536 if path.rstrip("/") == "/ingest" else 65536
+        limit = self.upload_limit + 65536 if path.rstrip("/") == "/ingest" else 65536
         size = 0
 
         async def limited_receive() -> Message:
@@ -74,11 +76,25 @@ class RequestGuard:
 
 
 def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
-    store = kb or KnowledgeBase(Database(make_engine(settings)), Gemini(settings))
-    workflow = Workflow(store, settings)
+    token = settings.api_token.get_secret_value()
+    model = bool(settings.gemini_api_key.get_secret_value().strip())
+    # A fresh Vercel preview must never expose data routes with an empty token.
+    private = not settings.vercel or (
+        bool(token.strip())
+        and model
+        and "database_url" in settings.model_fields_set
+        and bool(settings.database_url.get_secret_value().strip())
+    )
+    upload_limit = 4 * 1024 * 1024 if settings.vercel else MAX_BYTES
+    if private:
+        store = kb or KnowledgeBase(Database(make_engine(settings)), Gemini(settings))
+        workflow = Workflow(store, settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        if not private:
+            yield
+            return
         try:
             await store.db.initialize(settings)
             yield
@@ -94,7 +110,9 @@ def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
         contact={"name": "Hamza Bin Maqsood", "url": "https://github.com/Hamzabinmaqsood"},
         lifespan=lifespan,
     )
-    api.add_middleware(RequestGuard, token=settings.api_token.get_secret_value())
+    api.add_middleware(RequestGuard, token=token, upload_limit=upload_limit)
+    if settings.vercel:
+        api.include_router(demo_router(settings))
     api.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @api.exception_handler(ServiceError)
@@ -134,9 +152,18 @@ def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
 
     @api.get("/health")
     async def health() -> Health:
-        async with asyncio.timeout(5), store.db.sessions() as session:
-            await session.execute(select(DocumentChunk.id).limit(1))
-        return Health(model_configured=bool(settings.gemini_api_key.get_secret_value().strip()))
+        if private:
+            async with asyncio.timeout(5), store.db.sessions() as session:
+                await session.execute(select(DocumentChunk.id).limit(1))
+        return Health(
+            model_configured=model,
+            public_demo=settings.vercel,
+            workspace_available=private,
+            max_upload_mib=upload_limit // (1024 * 1024),
+        )
+
+    if not private:
+        return api
 
     @api.get("/documents")
     async def documents(
@@ -153,7 +180,12 @@ def create_app(settings: Settings, kb: KnowledgeBase | None = None) -> FastAPI:
     @api.post("/ingest", status_code=201)
     async def ingest(file: UploadFile) -> Indexed:
         async with asyncio.timeout(settings.ingest_timeout_seconds):
-            return await store.ingest(file.filename or "", await file.read(MAX_BYTES + 1))
+            payload = await file.read(upload_limit + 1)
+            if len(payload) > upload_limit:
+                raise HTTPException(
+                    413, f"Maximum file size is {upload_limit // (1024 * 1024)} MiB."
+                )
+            return await store.ingest(file.filename or "", payload)
 
     @api.post("/chat")
     async def chat(body: ChatRequest) -> ChatResponse:

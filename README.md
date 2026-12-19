@@ -4,9 +4,9 @@
 
 Ask a question about indexed documents. CiteTrail returns an answer with passage-level citations or explains why it could not verify one. Inspect the search attempts, matching chunks, verification outcome and node timings in the browser or through FastAPI.
 
-![CiteTrail workspace with document filters, an adjustable retrieval limit and starter questions](docs/citetrail-workspace.png)
+![CiteTrail workspace with document filters, an adjustable retrieval limit and starter questions](docs/citetrail-dark.png)
 
-[Verified answer and execution trace](docs/citetrail-answer.png) · [Dark theme](docs/citetrail-dark.png)
+[Verified answer and execution trace](docs/citetrail-answer.png) · [Light theme](docs/citetrail-workspace.png)
 
 Screenshots use fictional documents and the local evaluation provider. The timings shown exclude hosted Gemini inference.
 
@@ -105,7 +105,7 @@ New Compose volumes run `infra/init.sql`. Existing volumes retain their credenti
 3. The sample preloads “How long are backups retained?” Send it, then select a numbered citation to inspect the exact quote. Copy the answer with its references or expand **Agent Execution Trace** to review retries and timings.
 4. Ask “What is the insurance premium?” with only the sample selected. The agent should decline after two searches. **New chat** clears the on-screen messages and keeps the index. Each question runs independently.
 
-The side panel collapses on desktop and opens as a drawer on phones. Use the moon or sun in the header to switch themes. The browser saves the theme preference locally. The app serves its own fonts, icons and artwork.
+The side panel collapses on desktop and opens as a drawer on phones. CiteTrail starts in dark mode. Use the sun or moon in the header to switch themes. The browser saves the theme preference locally. The app serves its own fonts, icons and artwork.
 
 ### First API request
 

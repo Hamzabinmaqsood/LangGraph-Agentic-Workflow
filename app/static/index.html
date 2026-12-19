@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
@@ -24,6 +24,7 @@
         <h2>Knowledge base</h2>
         <button class="icon-btn" id="reload" aria-label="Refresh index" title="Refresh index"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#refresh-cw"/></svg></button>
       </div>
+      <button class="secondary" id="switch" hidden></button>
       <form id="auth" hidden>
         <label for="token">API token</label>
         <div class="row"><input type="password" id="token" required autocomplete="off"><button class="primary">Unlock</button></div>
@@ -65,7 +66,7 @@
         <span id="state" role="status">Checking index</span>
         <div class="rule"></div>
         <a class="row" href="/docs" id="api" target="_blank" rel="noopener" aria-label="Open API docs"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#code-xml"/></svg><span>API docs</span></a>
-        <button type="button" id="theme" class="icon-btn" aria-label="Switch theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"/></svg></button>
+        <button type="button" id="theme" class="icon-btn" aria-label="Switch to light theme"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#sun"/></svg></button>
       </div>
     </header>
     <div id="room">

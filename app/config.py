@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr(
         "postgresql+asyncpg://raguser:ragpassword@localhost:5432/ragdb"
     )
+    vercel: bool = False
     auto_init_db: bool = True
     gemini_api_key: SecretStr = SecretStr("")
     api_token: SecretStr = SecretStr("")

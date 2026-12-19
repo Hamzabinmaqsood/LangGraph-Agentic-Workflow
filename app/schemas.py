@@ -43,6 +43,9 @@ class Deleted(BaseModel):
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
     model_configured: bool
+    public_demo: bool = False
+    workspace_available: bool = True
+    max_upload_mib: int = 8
 
 
 class Chunk(BaseModel):

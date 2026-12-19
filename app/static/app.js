@@ -29,6 +29,7 @@ const quantity = (n, unit, plural = unit + "s") => n + " " + (n === 1 ? unit : p
 const time = ms => ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(2) + " s";
 const compact = matchMedia("(max-width: 810px)");
 const composer = document.querySelector(".composer");
+let demo = false, uploadLimit = 8;
 let docs = [], token = "", ready = false, busy = false, indexing = false, deleting = false;
 let selectedFile = null, generation = 0, lastNotice, sampleId = null;
 
@@ -79,6 +80,10 @@ function modal(title, content, confirmText, execute, danger = false) {
 }
 el("close").onclick = el("cancel").onclick = () => el("dialog").close();
 el("about").onclick = () => {
+  if (demo) return modal("CiteTrail public demo", [
+    node("p", "Built by Hamza Bin Maqsood. Try the sample questions to inspect retrieval, retries and cited answers."),
+    node("p", "The demo runs LangGraph over three fictional files using local word matching and exact quotes. Only the private workspace uses Neon and Gemini.")
+  ], "Got it");
   const link = node("a", "View the project on GitHub", "text-btn row");
   link.append(icon("arrow-up-right"));
   link.href = "https://github.com/Hamzabinmaqsood/LangGraph-Agentic-Workflow";
@@ -135,6 +140,7 @@ function controls() {
   el("cancel-file").disabled = el("file").disabled = working || !ready;
   el("scope").disabled = working || !docs.length;
   el("top").disabled = busy;
+  el("switch").disabled = working;
   el("clear").disabled = busy;
   el("question").disabled = !ready || !docs.length;
   el("pick-file").disabled = !ready || working;
@@ -163,7 +169,7 @@ function intro() {
     return;
   }
   el("welcome").textContent = docs.length ? "Ask your documents" : "Start with a document";
-  el("hint").textContent = docs.length
+  el("hint").textContent = demo ? "Explore fictional files with LangGraph and local text matching. Choose a question below." : docs.length
     ? "Get answers with citations you can trace back to the source."
     : "Upload a document or try a sample to explore answers with verified citations.";
   el("starters").replaceChildren();
@@ -171,7 +177,11 @@ function intro() {
   const scoped = Boolean(el("scope").value);
   const one = scoped || docs.length === 1;
   const sample = sampleId && (scoped ? Number(el("scope").value) === sampleId : docs.length === 1);
-  const prompts = [
+  const prompts = demo ? [
+    ["scan-search", "Find a fact", ({"2":"What is the RTO?", "3":"What is the overnight escalation channel?"})[el("scope").value] || "How long are backups retained?"],
+    ["scale", scoped ? "Check details" : "Compare sources", ({"1":"What is the backup region?", "2":"When is the disaster drill?", "3":"What is the response deadline for priority one incidents?"})[el("scope").value] || "What is the backup region and the recovery time objective?"],
+    ["quote", "Test abstention", "What is the insurance premium?"]
+  ] : [
     ["align-left", "Summarize", "What are the main points in the retrieved passages?"],
     ["scan-search", "Find key facts", sample ? "How long are backups retained?" : "What key facts and figures are stated in the retrieved passages?"],
     one ? ["quote", "Extract quotes", "Which passages best explain the main topic? Quote the relevant statements."]
@@ -247,7 +257,8 @@ function renderDocs(preferred) {
     button.append(badge, info);
     const remove = action("trash-2", "Delete " + name, () => removeDocument(doc));
     remove.classList.add("delete");
-    item.append(button, remove);
+    item.append(button);
+    if (!demo) item.append(remove);
     el("files").append(item);
   }
   el("count").textContent = docs.length + (el("more").hidden ? "" : "+");
@@ -265,14 +276,22 @@ async function load(append = false, preferred = "") {
   controls();
   statusLabel("Checking index", "");
   try {
-    const [health, files] = await Promise.all([request("/health"), request("/documents" + page)]);
+    const health = await request("/health");
+    if (version !== generation) return;
+    demo = health.public_demo && !token;
+    uploadLimit = health.max_upload_mib || 8;
+    el("upload").hidden = demo;
+    if (!selectedFile) el("file-hint").textContent = "Drop a PDF, MD or TXT here · " + uploadLimit + " MiB max";
+    el("switch").hidden = !health.public_demo || !health.workspace_available;
+    el("switch").textContent = demo ? "Unlock private workspace" : "Lock and return to demo";
+    const files = await request((demo ? "/demo" : "") + "/documents" + page);
     if (version !== generation) return;
     docs = append ? docs.concat(files) : files;
     if (!docs.length) resetChat();
-    ready = health.model_configured;
+    ready = demo || health.model_configured;
     el("auth").hidden = true;
     el("more").hidden = files.length < 100;
-    statusLabel(!ready ? "Model key missing" : docs.length ? "Index ready" : "Index empty", ready ? "good" : "error");
+    statusLabel(demo ? "Public demo" : !ready ? "Model key missing" : docs.length ? "Index ready" : "Index empty", ready ? "good" : "error");
     notify(ready ? "" : "Set GEMINI_API_KEY in .env and restart CiteTrail to index documents and ask questions.", !ready);
     renderDocs(preferred);
     return true;
@@ -292,11 +311,20 @@ async function load(append = false, preferred = "") {
   }
 }
 
+el("switch").onclick = () => {
+  if (!demo) return location.reload();
+  el("auth").hidden = !el("auth").hidden;
+  if (!el("auth").hidden) el("token").focus();
+};
 el("auth").onsubmit = event => {
+  if (busy) { event.preventDefault(); return; }
+  resetChat();
+  ready = false;
+  el("scope").value = "";
   event.preventDefault();
   token = el("token").value.trim();
   el("token").value = "";
-  load();
+  load().then(ok => { if (ok && compact.matches) panel(false); });
 };
 el("more").onclick = () => load(true);
 el("reload").onclick = () => load();
@@ -307,11 +335,11 @@ function selectFile(file) {
   notify("");
   if (file) {
     if (!/\.(pdf|md|txt)$/i.test(file.name)) notify("Select a PDF, Markdown or text file.", true);
-    else if (!file.size || file.size > 8 * 1024 * 1024) notify("Choose a nonempty file up to 8 MiB.", true);
+    else if (!file.size || file.size > uploadLimit * 1024 * 1024) notify("Choose a nonempty file up to " + uploadLimit + " MiB.", true);
     else selectedFile = file;
   }
   el("picked").textContent = selectedFile?.name || "Upload a document";
-  el("file-hint").textContent = selectedFile ? Math.ceil(file.size / 1024) + " KB · Click to replace" : "Drop a PDF, MD or TXT here · 8 MiB max";
+  el("file-hint").textContent = selectedFile ? Math.ceil(file.size / 1024) + " KB · Click to replace" : "Drop a PDF, MD or TXT here · " + uploadLimit + " MiB max";
   controls();
 }
 el("cancel-file").onclick = () => selectFile(null);
@@ -511,7 +539,7 @@ el("chat").onsubmit = async event => {
   history.append(turn);
   history.scrollTop = history.scrollHeight;
   try {
-    responseCard(card, await request("/chat", {
+    responseCard(card, await request(demo ? "/demo/chat" : "/chat", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
     }));
   } catch (error) {

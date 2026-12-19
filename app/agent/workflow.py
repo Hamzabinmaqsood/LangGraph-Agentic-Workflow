@@ -11,10 +11,17 @@ from langsmith import Client, tracing_context
 
 from app.agent.planner import plan
 from app.config import Settings
-from app.rag_service import KnowledgeBase
+from app.provider import Provider
 from app.schemas import ChatRequest, ChatResponse, Draft, Hit, Reference, Source, Step
 
 logger = logging.getLogger(__name__)
+
+
+class RetrievalBackend(Protocol):
+    @property
+    def provider(self) -> Provider: ...
+
+    async def search(self, request: ChatRequest) -> list[Hit]: ...
 
 
 class State(TypedDict, total=False):
@@ -92,7 +99,7 @@ def verified_sources(draft: Draft, evidence: list[Hit]) -> list[Source]:
     return sources
 
 
-def build_graph(kb: KnowledgeBase, threshold: float):
+def build_graph(kb: RetrievalBackend, threshold: float):
     async def query_rewriter(state: State) -> State:
         return {"query": plan(state["request"].question, bool(state["retry_count"]))}
 
@@ -165,7 +172,7 @@ def build_graph(kb: KnowledgeBase, threshold: float):
 
 
 class Workflow:
-    def __init__(self, kb: KnowledgeBase, settings: Settings):
+    def __init__(self, kb: RetrievalBackend, settings: Settings):
         self.settings = settings
         self.graph = build_graph(kb, settings.min_similarity)
         self.client: Client | None = None
